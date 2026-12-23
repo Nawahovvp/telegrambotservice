@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>My Finance Dashboard</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{font-family:system-ui,-apple-system,sans-serif;color:#172033;background:#f4f6fa}
+*{box-sizing:border-box}body{margin:0;padding:18px;max-width:980px;margin:auto}
+header{display:flex;justify-content:space-between;align-items:center;gap:12px}
+h1{font-size:22px;margin:8px 0}small{color:#687386}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0}
+.card,section{background:white;border:1px solid #e6eaf0;border-radius:16px;padding:15px}
+.value{font-size:22px;font-weight:750;margin-top:6px}
+.income{color:#07865b}.expense{color:#d14a4a}
+.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+button,input,select{font:inherit;border:1px solid #d9e0e9;border-radius:10px;padding:10px;background:white}
+button{cursor:pointer;background:#152b49;color:white;border:0}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{text-align:left;padding:10px 7px;border-bottom:1px solid #edf0f4}
+.wrap{overflow:auto} @media(max-width:600px){.cards{grid-template-columns:1fr}.value{font-size:20px}body{padding:12px}}
+</style>
+</head>
+<body>
+<header><div><h1>บัญชีรายรับ–รายจ่าย</h1><small id="hello">กำลังโหลดข้อมูล…</small></div><button onclick="load()">รีเฟรช</button></header>
+<div class="cards">
+ <div class="card"><small>รายรับ</small><div id="income" class="value income">—</div></div>
+ <div class="card"><small>รายจ่าย</small><div id="expense" class="value expense">—</div></div>
+ <div class="card"><small>คงเหลือ</small><div id="balance" class="value">—</div></div>
+</div>
+<section><h3>รายการล่าสุด</h3>
+<div class="toolbar"><input id="search" placeholder="ค้นหารายการ…" oninput="render()"><select id="period" onchange="render()"><option value="all">ทั้งหมด</option><option value="month">เดือนนี้</option></select></div>
+<div class="wrap"><table><thead><tr><th>วันที่</th><th>ประเภท</th><th>รายละเอียด</th><th>หมวดหมู่</th><th>ยอดเงิน</th></tr></thead><tbody id="rows"></tbody></table></div>
+</section>
+<script>
+const tg=window.Telegram?.WebApp; tg?.ready(); tg?.expand();
+let data=[];
+const money=n=>Number(n||0).toLocaleString('th-TH',{maximumFractionDigits:2})+' ฿';
+async function load(){
+ const initData=tg?.initData||'';
+ if(!initData){document.getElementById('hello').textContent='กรุณาเปิด Dashboard ผ่าน Telegram Bot';return}
+ const r=await fetch('/api/dashboard?initData='+encodeURIComponent(initData));
+ if(!r.ok){document.getElementById('hello').textContent='ยืนยันตัวตนไม่สำเร็จ';return}
+ const j=await r.json();data=j.transactions||[];
+ document.getElementById('hello').textContent='สวัสดี '+(j.user.first_name||'สมาชิก');
+ const inc=data.filter(x=>x[3]==='income').reduce((a,x)=>a+Number(x[7]||0),0);
+ const exp=data.filter(x=>x[3]==='expense').reduce((a,x)=>a+Number(x[7]||0),0);
+ document.getElementById('income').textContent=money(inc);
+ document.getElementById('expense').textContent=money(exp);
+ document.getElementById('balance').textContent=money(inc-exp);
+ render();
+}
+function render(){
+ const q=document.getElementById('search').value.toLowerCase(), month=new Date().toISOString().slice(0,7);
+ const list=data.filter(x=>(!q||x.slice(2,7).join(' ').toLowerCase().includes(q))&&(document.getElementById('period').value!=='month'||String(x[2]).startsWith(month)));
+ document.getElementById('rows').innerHTML=list.map(x=>`<tr><td>${esc(x[2])}</td><td class="${x[3]==='income'?'income':'expense'}">${x[3]==='income'?'รายรับ':'รายจ่าย'}</td><td>${esc(x[5])}</td><td>${esc(x[4])}</td><td>${money(x[7])}</td></tr>`).join('')||'<tr><td colspan="5">ยังไม่มีรายการ</td></tr>';
+}
+function esc(v){return String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))}
+load();
+</script>
+</body></html>
